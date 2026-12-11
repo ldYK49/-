@@ -1,0 +1,215 @@
+{% extends "optimizer/base.html" %}
+{% block content %}
+
+{% if messages %}
+<div class="panel">
+    {% for message in messages %}
+    <p class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}" style="margin: 4px 0;">
+        {{ message }}
+    </p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="panel">
+    <h2>Исходные данные</h2>
+    <table>
+        <tr><th>Общий бюджет</th><td>{{ budget }}</td></tr>
+        <tr><th>Прибыль ТВ (на 1 ден. ед.)</th><td>{{ profit.tv }}</td></tr>
+        <tr><th>Прибыль Радио</th><td>{{ profit.radio }}</td></tr>
+        <tr><th>Прибыль Газеты</th><td>{{ profit.paper }}</td></tr>
+        <tr><th>Прибыль Афиши</th><td>{{ profit.poster }}</td></tr>
+    </table>
+</div>
+
+{% if exact %}
+<div class="panel">
+    <h2>Точный метод (симплекс)</h2>
+    {% if exact.success %}
+    <p class="msg-ok">{{ exact.message }}</p>
+    <table>
+        <tr><th>Канал</th><th>Сумма (ден. ед.)</th><th>Доля (%)</th></tr>
+        <tr><td>Телевидение</td><td>{{ exact.x.tv }}</td><td>{{ exact.shares.tv }}</td></tr>
+        <tr><td>Радио</td><td>{{ exact.x.radio }}</td><td>{{ exact.shares.radio }}</td></tr>
+        <tr><td>Газеты</td><td>{{ exact.x.paper }}</td><td>{{ exact.shares.paper }}</td></tr>
+        <tr><td>Афиши</td><td>{{ exact.x.poster }}</td><td>{{ exact.shares.poster }}</td></tr>
+        <tr><th colspan="2">Прибыль</th><th>{{ exact.profit }}</th></tr>
+    </table>
+    <h3>Промежуточные шаги</h3>
+    <div class="steps-box">
+        {% for step in exact.steps %}
+        <div class="step-item">
+            <h4>{{ step.title }}</h4>
+            <p><strong>{{ step.text }}</strong></p>
+            <pre class="step-pre">{{ step.data }}</pre>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="msg-err">Ошибка: {{ exact.message }}</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if approx %}
+<div class="panel">
+    <h2>Генетический алгоритм</h2>
+    {% if approx.success %}
+    <p class="msg-ok">{{ approx.message }}</p>
+    <p style="font-size: 14px; color: var(--muted);">
+        Популяция: <strong>{{ approx.population }}</strong> ·
+        Поколений: <strong>{{ approx.generations }}</strong> / {{ approx.max_generations }} ·
+        Критерий: <strong>{{ approx.stop_reason }}</strong>
+    </p>
+    <table>
+        <tr><th>Канал</th><th>Сумма (ден. ед.)</th><th>Доля (%)</th></tr>
+        <tr><td>Телевидение</td><td>{{ approx.x.tv }}</td><td>{{ approx.shares.tv }}</td></tr>
+        <tr><td>Радио</td><td>{{ approx.x.radio }}</td><td>{{ approx.shares.radio }}</td></tr>
+        <tr><td>Газеты</td><td>{{ approx.x.paper }}</td><td>{{ approx.shares.paper }}</td></tr>
+        <tr><td>Афиши</td><td>{{ approx.x.poster }}</td><td>{{ approx.shares.poster }}</td></tr>
+        <tr><th colspan="2">Прибыль</th><th>{{ approx.profit }}</th></tr>
+    </table>
+    <h3>Промежуточные шаги</h3>
+    <div class="steps-box">
+        {% for step in approx.steps %}
+        <div class="step-item">
+            <h4>{{ step.title }}</h4>
+            <p><strong>{{ step.text }}</strong></p>
+            {% if step.data %}
+            <pre class="step-pre">{{ step.data }}</pre>
+            {% endif %}
+            {% if step.table %}
+            <table style="width: 75%; margin-top: 10px;">
+                <tr>
+                    <th>Поколение</th>
+                    <th>Лучшая прибыль</th>
+                    <th>Средняя прибыль</th>
+                    <th>Комментарий</th>
+                </tr>
+                {% for row in step.table %}
+                <tr>
+                    <td>{{ row.gen }}</td>
+                    <td>{{ row.max }}</td>
+                    <td>{{ row.avg }}</td>
+                    <td>{{ row.note }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+            {% endif %}
+            {% if step.fitness_examples %}
+            <table style="width: 100%; margin-top: 10px; font-size: 13px;">
+                <tr>
+                    <th>Распределение (ТВ/Радио/Газеты/Афиши)</th>
+                    <th>Сырая прибыль</th>
+                    <th>Штрафы</th>
+                    <th>Итоговый Fitness</th>
+                </tr>
+                {% for ex in step.fitness_examples %}
+                <tr>
+                    <td>{{ ex.alloc }}</td>
+                    <td>{{ ex.raw }}</td>
+                    <td class="msg-err">{{ ex.penalty_text }}</td>
+                    <td><strong>{{ ex.final }}</strong></td>
+                </tr>
+                {% endfor %}
+            </table>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="msg-err">Ошибка: {{ approx.message }}</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if diff %}
+<div class="panel">
+    <h2>Сравнение методов</h2>
+    <table>
+        <tr><th>Показатель</th><th>Точный</th><th>Приближённый</th><th>Разница</th></tr>
+        <tr>
+            <td>Прибыль</td>
+            <td>{{ exact.profit }}</td>
+            <td>{{ approx.profit }}</td>
+            <td>{{ diff.profit_diff }} ({{ diff.profit_diff_pct }}%)</td>
+        </tr>
+        <tr>
+            <td>ТВ (сумма)</td>
+            <td>{{ exact.x.tv }}</td>
+            <td>{{ approx.x.tv }}</td>
+            <td>{{ diff.x_diff.tv }}</td>
+        </tr>
+        <tr>
+            <td>Радио (сумма)</td>
+            <td>{{ exact.x.radio }}</td>
+            <td>{{ approx.x.radio }}</td>
+            <td>{{ diff.x_diff.radio }}</td>
+        </tr>
+        <tr>
+            <td>Газеты (сумма)</td>
+            <td>{{ exact.x.paper }}</td>
+            <td>{{ approx.x.paper }}</td>
+            <td>{{ diff.x_diff.paper }}</td>
+        </tr>
+        <tr>
+            <td>Афиши (сумма)</td>
+            <td>{{ exact.x.poster }}</td>
+            <td>{{ approx.x.poster }}</td>
+            <td>{{ diff.x_diff.poster }}</td>
+        </tr>
+    </table>
+</div>
+{% endif %}
+
+<div class="panel">
+    <h2>Графики</h2>
+    <div style="text-align: center;">
+        <img src="{% url 'chart_allocation' %}" alt="Распределение бюджета по каналам" style="max-width: 100%; height: auto; margin-bottom: 16px; border-radius: 6px;">
+        {% if approx and approx.history %}
+        <img src="{% url 'chart_ga' %}" alt="Динамика генетического алгоритма" style="max-width: 100%; height: auto; border-radius: 6px;">
+        {% endif %}
+    </div>
+</div>
+
+<div class="panel" style="background: #f0fdfa; border-color: #99f6e4;">
+    <h2 style="margin-top: 0;">Сохранение и экспорт отчёта</h2>
+    <form method="post" action="{% url 'save_calculation' %}" style="margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        {% csrf_token %}
+        <input type="text" name="title" placeholder="Название расчёта" style="width: 260px;">
+        <button type="submit" class="btn-main" style="margin-top: 0;">Сохранить в базу</button>
+    </form>
+
+    <a href="{% url 'export_word' %}" style="display: inline-block; background: #1d4ed8; color: #fff; padding: 10px 18px; text-decoration: none; border-radius: 6px; margin-right: 10px; font-weight: 600;">
+        Скачать Word (.docx)
+    </a>
+    <a href="{% url 'export_excel' %}" style="display: inline-block; background: #15803d; color: #fff; padding: 10px 18px; text-decoration: none; border-radius: 6px; font-weight: 600;">
+        Скачать Excel (.xlsx)
+    </a>
+</div>
+
+<p><a href="{% url 'index' %}">← Новые параметры расчёта</a></p>
+
+<style>
+    .steps-box {
+        background: #faf8f3;
+        border-left: 4px solid var(--accent);
+        padding: 14px 16px;
+        border-radius: 6px;
+    }
+    .step-item { margin-bottom: 16px; }
+    .step-item:last-child { margin-bottom: 0; }
+    .step-item h4 { margin: 0 0 4px 0; color: #142129; }
+    .step-pre {
+        background: #fff;
+        border: 1px dashed #cbd5e1;
+        padding: 10px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        font-family: Consolas, monospace;
+        font-size: 13px;
+        margin: 6px 0 0 0;
+    }
+</style>
+
+{% endblock %}

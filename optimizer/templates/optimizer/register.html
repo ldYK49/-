@@ -1,0 +1,32 @@
+{% extends "optimizer/base.html" %}
+{% block content %}
+
+<div class="panel" style="max-width: 540px; margin: 36px auto;">
+    <h2>Регистрация</h2>
+    <p style="color: var(--muted); font-size: 14px; margin-top: 0;">
+        Создайте аккаунт, чтобы получить доступ к решению задачи оптимизации рекламного бюджета.
+    </p>
+
+    <form method="post" action="{% url 'register' %}">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="form-row">
+            <label for="{{ field.id_for_label }}" style="width: 185px;">{{ field.label }}:</label>
+            {{ field }}
+            {% if field.errors %}
+            <div class="msg-err">{{ field.errors|join:", " }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% if form.non_field_errors %}
+        <p class="msg-err">{{ form.non_field_errors|join:", " }}</p>
+        {% endif %}
+        <button type="submit" class="btn-main">Создать аккаунт</button>
+    </form>
+
+    <p style="margin-top: 16px; font-size: 14px;">
+        Уже зарегистрированы? <a href="{% url 'login' %}">Войти</a>
+    </p>
+</div>
+
+{% endblock %}

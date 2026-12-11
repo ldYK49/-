@@ -1,0 +1,70 @@
+{% extends "optimizer/base.html" %}
+{% block content %}
+
+<div class="panel">
+    <h2>Параметры задачи и выбор метода</h2>
+    <form method="post" action="{% url 'solve' %}" id="budget-form">
+        {% csrf_token %}
+
+        <h3>Экономика и ограничения</h3>
+        {% for field in form %}
+        {% if field.name != 'algorithm' and field.name != 'pop_size' and field.name != 'ngen' and field.name != 'stop_criterion' and field.name != 'stagnation_gens' %}
+        <div class="form-row">
+            <label for="{{ field.id_for_label }}">{{ field.label }}:</label>
+            {{ field }}
+            {% if field.errors %}
+            <span class="msg-err">{{ field.errors|join:", " }}</span>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        <h3>Метод решения и параметры ГА</h3>
+        <div class="form-row">
+            <label for="{{ form.algorithm.id_for_label }}">{{ form.algorithm.label }}:</label>
+            {{ form.algorithm }}
+        </div>
+
+        <div id="ga-settings" style="margin-top: 12px; padding: 14px; background: #faf8f3; border: 1px solid var(--line); border-radius: 8px;">
+            <div class="form-row">
+                <label for="{{ form.pop_size.id_for_label }}">{{ form.pop_size.label }}:</label>
+                {{ form.pop_size }}
+            </div>
+            <div class="form-row">
+                <label for="{{ form.ngen.id_for_label }}">{{ form.ngen.label }}:</label>
+                {{ form.ngen }}
+            </div>
+            <div class="form-row">
+                <label for="{{ form.stop_criterion.id_for_label }}">{{ form.stop_criterion.label }}:</label>
+                {{ form.stop_criterion }}
+            </div>
+            <div class="form-row" id="stagnation-row">
+                <label for="{{ form.stagnation_gens.id_for_label }}">{{ form.stagnation_gens.label }}:</label>
+                {{ form.stagnation_gens }}
+            </div>
+        </div>
+
+        <button type="submit" class="btn-main">Выполнить расчёт</button>
+    </form>
+</div>
+
+<script>
+    (function () {
+        const algoSelect = document.getElementById('id_algorithm');
+        const gaSettings = document.getElementById('ga-settings');
+        const stopCriterionSelect = document.getElementById('id_stop_criterion');
+        const stagnationRow = document.getElementById('stagnation-row');
+
+        function updateVisibility() {
+            const showGa = algoSelect.value !== 'exact';
+            gaSettings.style.display = showGa ? 'block' : 'none';
+            stagnationRow.style.opacity = (showGa && stopCriterionSelect.value === 'stagnation') ? '1' : '0.6';
+        }
+
+        algoSelect.addEventListener('change', updateVisibility);
+        stopCriterionSelect.addEventListener('change', updateVisibility);
+        updateVisibility();
+    })();
+</script>
+
+{% endblock %}

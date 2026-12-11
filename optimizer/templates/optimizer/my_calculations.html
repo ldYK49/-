@@ -1,0 +1,60 @@
+{% extends "optimizer/base.html" %}
+{% block content %}
+
+<div class="panel">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+        <h2 style="margin: 0;">Мои сохранённые расчёты</h2>
+        <a href="{% url 'index' %}" class="btn-main" style="text-decoration: none; margin-top: 0;">+ Новый расчёт</a>
+    </div>
+
+    {% if messages %}
+    {% for message in messages %}
+    <p class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}">{{ message }}</p>
+    {% endfor %}
+    {% endif %}
+
+    {% if calculations %}
+    <table>
+        <thead>
+        <tr>
+            <th>Название</th>
+            <th>Дата сохранения</th>
+            <th>Метод</th>
+            <th>Бюджет</th>
+            <th>Прибыль (Симплекс)</th>
+            <th>Прибыль (ГА)</th>
+            <th>Действия</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for c in calculations %}
+        <tr>
+            <td><strong>{{ c.title }}</strong></td>
+            <td>{{ c.created_at|date:"d.m.Y, H:i" }}</td>
+            <td>{{ c.get_method_display }}</td>
+            <td>{{ c.budget }}</td>
+            <td>{% if c.exact_profit is not None %}{{ c.exact_profit }}{% else %}—{% endif %}</td>
+            <td>{% if c.approx_profit is not None %}{{ c.approx_profit }}{% else %}—{% endif %}</td>
+            <td style="white-space: nowrap;">
+                <a href="{% url 'open_saved_calculation' c.pk %}" style="display: inline-block; background: var(--brand); color: #fff; padding: 6px 12px; border-radius: 5px; text-decoration: none; font-size: 13px; font-weight: 600; margin-right: 6px;">
+                    Открыть
+                </a>
+                <form method="post" action="{% url 'delete_saved_calculation' c.pk %}" style="display: inline;" onsubmit="return confirm('Удалить расчёт «{{ c.title }}»?');">
+                    {% csrf_token %}
+                    <button type="submit" style="background: var(--danger); color: #fff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 600;">
+                        Удалить
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--muted);">
+        У вас пока нет сохранённых расчётов. Выполните оптимизацию на странице <a href="{% url 'index' %}">Модель и расчёт</a> и нажмите «Сохранить в базу».
+    </p>
+    {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "optimizer/base.html" %}
+{% block content %}
+
+<div class="panel" style="max-width: 500px; margin: 36px auto;">
+    <h2>Вход в систему</h2>
+    <p style="color: var(--muted); font-size: 14px; margin-top: 0;">
+        Для доступа к настройкам модели, алгоритмам оптимизации и отчётам войдите в учётную запись.
+    </p>
+
+    {% if messages %}
+    {% for message in messages %}
+    <p class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}">{{ message }}</p>
+    {% endfor %}
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="form-row">
+            <label for="{{ field.id_for_label }}" style="width: 150px;">{{ field.label }}:</label>
+            {{ field }}
+            {% if field.errors %}
+            <div class="msg-err">{{ field.errors|join:", " }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% if form.non_field_errors %}
+        <p class="msg-err">{{ form.non_field_errors|join:", " }}</p>
+        {% endif %}
+        <button type="submit" class="btn-main">Войти</button>
+    </form>
+
+    <p style="margin-top: 16px; font-size: 14px;">
+        Ещё нет аккаунта? <a href="{% url 'register' %}">Зарегистрироваться</a>
+    </p>
+</div>
+
+{% endblock %}

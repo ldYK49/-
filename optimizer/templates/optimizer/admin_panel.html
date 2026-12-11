@@ -1,0 +1,412 @@
+{% extends "optimizer/base.html" %}
+{% block content %}
+
+<div class="adm-shell">
+    <!-- Боковое меню -->
+    <aside class="adm-sidebar">
+        <div class="adm-side-title">Администрирование</div>
+        <a href="{% url 'admin_panel_tab' 'users' %}" class="adm-nav-item {% if active_tab == 'users' %}active{% endif %}">
+            <span>Пользователи</span>
+            <span class="adm-count">{{ stats.total_users }}</span>
+        </a>
+        <a href="{% url 'admin_panel_tab' 'calculations' %}" class="adm-nav-item {% if active_tab == 'calculations' %}active{% endif %}">
+            <span>База расчётов</span>
+            <span class="adm-count">{{ stats.total_calcs }}</span>
+        </a>
+        <a href="{% url 'admin_panel_tab' 'monitoring' %}" class="adm-nav-item {% if active_tab == 'monitoring' %}active{% endif %}">
+            <span>Контроль и аномалии</span>
+            <span class="adm-count">{{ stats.flagged_count }}</span>
+        </a>
+        <a href="{% url 'admin_panel_tab' 'audit' %}" class="adm-nav-item {% if active_tab == 'audit' %}active{% endif %}">
+            <span>Журнал событий</span>
+        </a>
+        <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line);">
+            <a href="{% url 'admin:index' %}" class="adm-ext-link">Системная БД Django ↗</a>
+        </div>
+    </aside>
+
+    <!-- Основная рабочая область -->
+    <section class="adm-workspace">
+        <!-- Верхняя полоса показателей -->
+        <div class="adm-summary-strip">
+            <div class="sum-pill">
+                <span class="sum-caption">Пользователей</span>
+                <span class="sum-number">{{ stats.total_users }}</span>
+            </div>
+            <div class="sum-pill">
+                <span class="sum-caption">Активны (30 дн.)</span>
+                <span class="sum-number" style="color: #0f766e;">{{ stats.active_30d }}</span>
+            </div>
+            <div class="sum-pill">
+                <span class="sum-caption">Заблокировано</span>
+                <span class="sum-number" style="color: #be123c;">{{ stats.blocked_users }}</span>
+            </div>
+            <div class="sum-pill">
+                <span class="sum-caption">Сохранённых расчётов</span>
+                <span class="sum-number">{{ stats.total_calcs }}</span>
+            </div>
+        </div>
+
+        {% if messages %}
+        <div class="panel" style="padding: 12px 18px;">
+            {% for message in messages %}
+            <p class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}" style="margin: 4px 0;">{{ message }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if active_tab == 'users' %}
+        <div class="panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                <h2 style="margin: 0;">Учётные записи</h2>
+                <form method="get" style="display: flex; gap: 6px; align-items: center;">
+                    <input type="text" name="q" value="{{ user_query }}" placeholder="Поиск по логину..." style="width: 200px;">
+                    <button type="submit" class="btn-mini">Найти</button>
+                    {% if user_query %}
+                    <a href="{% url 'admin_panel_tab' 'users' %}" style="font-size: 13px;">Сбросить</a>
+                    {% endif %}
+                </form>
+            </div>
+
+            <div class="user-cards">
+                {% for u in users_list %}
+                <div class="user-card {% if not u.is_active %}user-card-blocked{% endif %}">
+                    <div class="uc-top">
+                        <div>
+                            <div class="uc-name">{{ u.username }}</div>
+                            <div class="uc-meta">
+                                Регистрация: {{ u.date_joined|date:"d.m.Y H:i" }} ·
+                                Вход: {% if u.last_login %}{{ u.last_login|date:"d.m.Y H:i" }}{% else %}ещё не входил{% endif %} ·
+                                Расчётов: <strong>{{ u.calc_count }}</strong>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                            {% if u.is_superuser or u.is_staff %}
+                            <span class="tag tag-staff">Администратор</span>
+                            {% else %}
+                            <span class="tag tag-member">Пользователь</span>
+                            {% endif %}
+                            {% if not u.is_active %}
+                            <span class="tag tag-off">Заблокирован</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if u.pk != user.pk %}
+                    <div class="uc-actions">
+                        <form method="post" action="{% url 'admin_reset_password' u.pk %}" style="display: flex; gap: 6px; align-items: center;">
+                            {% csrf_token %}
+                            <input type="password" name="new_password" placeholder="Новый пароль (≥8 симв.)" style="width: 175px; padding: 5px 8px; font-size: 12px;">
+                            <button type="submit" class="btn-mini">Сменить пароль</button>
+                        </form>
+
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <form method="post" action="{% url 'admin_toggle_staff' u.pk %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-outline">
+                                    {% if u.is_staff %}Снять права админа{% else %}Сделать админом{% endif %}
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'admin_toggle_user' u.pk %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-warn">
+                                    {% if u.is_active %}Заблокировать{% else %}Разблокировать{% endif %}
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'admin_delete_user' u.pk %}" style="display: inline;" onsubmit="return confirm('Удалить аккаунт «{{ u.username }}» и все его расчёты?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-del">Удалить</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="uc-actions">
+                        <span style="font-size: 12px; color: var(--muted);">Активная сессия текущего администратора</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <p style="color: var(--muted);">Пользователи не найдены.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if active_tab == 'calculations' %}
+        <div class="panel">
+            <h2>Все сохранённые расчёты пользователей</h2>
+            <table>
+                <thead>
+                <tr>
+                    <th>Название</th>
+                    <th>Пользователь</th>
+                    <th>Алгоритм</th>
+                    <th>Бюджет</th>
+                    <th>Прибыль (Симплекс / ГА)</th>
+                    <th>Дата</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for c in calculations_list %}
+                <tr>
+                    <td><strong>{{ c.title }}</strong></td>
+                    <td>{{ c.user.username }}</td>
+                    <td>{{ c.get_method_display }}</td>
+                    <td>{{ c.budget }}</td>
+                    <td>
+                        {% if c.exact_profit is not None %}{{ c.exact_profit }}{% else %}—{% endif %}
+                        /
+                        {% if c.approx_profit is not None %}{{ c.approx_profit }}{% else %}—{% endif %}
+                    </td>
+                    <td>{{ c.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        <form method="post" action="{% url 'admin_delete_calculation' c.pk %}" style="display: inline;" onsubmit="return confirm('Удалить расчёт «{{ c.title }}»?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-del">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7">Сохранённых расчётов в базе нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if active_tab == 'monitoring' %}
+        <div class="panel">
+            <h2>Контроль параметров и расхождений</h2>
+            <p style="font-size: 14px; color: var(--muted); margin-top: 0;">
+                Автоматическая выборка расчётов с бюджетом от 1 000 000 ден. ед. или отклонением генетического алгоритма от симплекс-метода ≥ 10%.
+            </p>
+            <table>
+                <thead>
+                <tr>
+                    <th>Расчёт</th>
+                    <th>Автор</th>
+                    <th>Бюджет</th>
+                    <th>Причина проверки</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for item in flagged_calcs %}
+                <tr>
+                    <td><strong>{{ item.calc.title }}</strong></td>
+                    <td>{{ item.calc.user.username }}</td>
+                    <td>{{ item.calc.budget }}</td>
+                    <td><span class="tag tag-off">{{ item.reasons }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">Аномальных расчётов не обнаружено.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if active_tab == 'audit' %}
+        <div class="panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                <h2 style="margin: 0;">Журнал событий</h2>
+                <a href="{% url 'admin_export_audit_csv' %}" style="background: #142129; color: #fff; padding: 7px 14px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600;">
+                    Выгрузить CSV
+                </a>
+            </div>
+
+            <form method="get" style="margin-bottom: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="text" name="action_type" value="{{ action_filter }}" placeholder="Фильтр по событию...">
+                <button type="submit" class="btn-mini">Применить</button>
+                {% if action_filter %}
+                <a href="{% url 'admin_panel_tab' 'audit' %}" style="font-size: 13px;">Сбросить</a>
+                {% endif %}
+            </form>
+
+            <table>
+                <thead>
+                <tr>
+                    <th>Время</th>
+                    <th>Инициатор</th>
+                    <th>Событие</th>
+                    <th>Раздел</th>
+                    <th>Подробности</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for row in audit_list %}
+                <tr>
+                    <td>{{ row.created_at|date:"d.m.Y H:i:s" }}</td>
+                    <td>{{ row.user.username|default:row.username_snapshot }}</td>
+                    <td><strong>{{ row.action }}</strong></td>
+                    <td>{{ row.entity_type }}</td>
+                    <td>{{ row.details|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5">Событий пока нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+<style>
+    .adm-shell {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 20px;
+        align-items: start;
+    }
+    @media (max-width: 820px) {
+        .adm-shell { grid-template-columns: 1fr; }
+    }
+    .adm-sidebar {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        box-shadow: 0 4px 14px rgba(24, 32, 38, 0.04);
+    }
+    .adm-side-title {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--muted);
+        font-weight: 700;
+        margin-bottom: 10px;
+    }
+    .adm-nav-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 9px 12px;
+        border-radius: 7px;
+        text-decoration: none;
+        color: var(--ink);
+        font-weight: 600;
+        font-size: 14px;
+        margin-bottom: 4px;
+    }
+    .adm-nav-item:hover { background: #f8f6f0; }
+    .adm-nav-item.active {
+        background: #142129;
+        color: #fff;
+    }
+    .adm-count {
+        font-size: 12px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(15, 118, 110, 0.14);
+        color: var(--brand);
+    }
+    .adm-nav-item.active .adm-count {
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+    }
+    .adm-ext-link {
+        font-size: 13px;
+        color: var(--muted);
+        text-decoration: none;
+    }
+    .adm-summary-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .sum-pill {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 12px 16px;
+        display: flex;
+        flex-direction: column;
+    }
+    .sum-caption { font-size: 12px; color: var(--muted); }
+    .sum-number { font-size: 22px; font-weight: 700; margin-top: 3px; }
+    .user-cards { display: flex; flex-direction: column; gap: 12px; }
+    .user-card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px 16px;
+        background: #fcfbf8;
+    }
+    .user-card-blocked {
+        border-color: #fecdd3;
+        background: #fff1f2;
+    }
+    .uc-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .uc-name { font-size: 16px; font-weight: 700; }
+    .uc-meta { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .uc-actions {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px dashed var(--line);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .tag {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .tag-staff { background: #fef3c7; color: #92400e; }
+    .tag-member { background: #ccfbf1; color: #115e59; }
+    .tag-off { background: #ffe4e6; color: #be123c; }
+    .btn-mini {
+        background: var(--brand);
+        color: #fff;
+        border: none;
+        padding: 6px 11px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .btn-outline {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid #cbd5e1;
+        padding: 5px 10px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .btn-warn {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        padding: 6px 11px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .btn-del {
+        background: var(--danger);
+        color: #fff;
+        border: none;
+        padding: 6px 11px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .btn-del:hover { background: var(--danger-hover); }
+</style>
+
+{% endblock %}
